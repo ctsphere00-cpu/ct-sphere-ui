@@ -3,6 +3,12 @@ import React, { useState, useEffect } from "react";
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export default function App() {
+  // Public QR Verification State (?verify=CTS-OD-...)
+  const verifyParam = new URLSearchParams(window.location.search).get("verify");
+  const [verifyData, setVerifyData] = useState(null);
+  const [verifyError, setVerifyError] = useState("");
+  const [verifyLoading, setVerifyLoading] = useState(Boolean(verifyParam));
+
   const [token, setToken] = useState(() => localStorage.getItem("ct_token") || "");
   const [authUser, setAuthUser] = useState(() => {
     const saved = localStorage.getItem("ct_user");
@@ -26,14 +32,15 @@ export default function App() {
   });
   const [toast, setToast] = useState("");
 
-  // Module 1 States
+  // Module 1 States (Chatbot & Knowledge Base File Upload)
   const [question, setQuestion] = useState("");
   const [chatHistory, setChatHistory] = useState([
-    { sender: "bot", text: "Welcome to CT Sphere AI Helpdesk (PSGCAS). Ask about syllabus units or OD rules." },
+    { sender: "bot", text: "Welcome to CT Sphere AI Helpdesk (PSGCAS). Ask about syllabus units or department circulars." },
   ]);
   const [docForm, setDocForm] = useState({ title: "", category: "Syllabus", content: "" });
+  const [docFile, setDocFile] = useState(null);
 
-  // Module 2 States (OD Templates, Form & Official Pass Modal)
+  // Module 2 States (OD Templates, Form & Official QR Pass Modal)
   const [odForm, setOdForm] = useState({
     template_type: "Technical Symposium / Hackathon",
     event_name: "",
@@ -42,8 +49,9 @@ export default function App() {
   });
   const [issuedPass, setIssuedPass] = useState(null);
 
-  // Module 3 States (Private Student Portfolio)
+  // Module 3 States (Private Student Portfolio File Upload)
   const [achForm, setAchForm] = useState({ title: "", category: "Certification", skills: "", proof_url: "" });
+  const [achFile, setAchFile] = useState(null);
 
   // Module 4 States
   const [practiceCat, setPracticeCat] = useState("General Aptitude");
@@ -73,10 +81,35 @@ export default function App() {
     max_backlogs: 0,
   });
 
+  // Module 5 States (Admin Account Management)
+  const [userForm, setUserForm] = useState({
+    name: "",
+    register_number: "",
+    email: "",
+    role: "student",
+    cgpa: 8.0,
+    attendance_percent: 85.0,
+    active_backlogs: 0,
+  });
+
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
   };
+
+  // Handle Public QR Verification Lookup
+  useEffect(() => {
+    if (!verifyParam) return;
+    setVerifyLoading(true);
+    fetch(`${API_URL}/api/od/verify/${encodeURIComponent(verifyParam)}`)
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.detail || "Invalid OD Pass");
+        setVerifyData(json);
+      })
+      .catch((err) => setVerifyError(err.message))
+      .finally(() => setVerifyLoading(false));
+  }, [verifyParam]);
 
   const handleLogout = () => {
     localStorage.removeItem("ct_token");
@@ -105,10 +138,55 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (token) {
+    if (token && !verifyParam) {
       fetchState(token);
     }
-  }, [token]);
+  }, [token, verifyParam]);
+
+  // --- PUBLIC QR VERIFICATION SCREEN (NO LOGIN REQUIRED) ---
+  if (verifyParam) {
+    return (
+      <div style={{ fontFamily: "system-ui, sans-serif", background: "#0f172a", color: "#f8fafc", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }}>
+        <div style={{ background: "#ffffff", color: "#0f172a", padding: "30px", borderRadius: "10px", maxWidth: "480px", width: "100%", boxShadow: "0 20px 40px rgba(0,0,0,0.45)" }}>
+          <h2 style={{ margin: "0 0 4px", fontSize: "20px" }}>PSG College of Arts & Science (PSGCAS)</h2>
+          <div style={{ fontSize: "13px", color: "#475569", marginBottom: "18px" }}>Department of Computer Technology • Official OD Pass Verification</div>
+
+          {verifyLoading && <p>Verifying cryptographic signature...</p>}
+
+          {verifyError && (
+            <div style={{ background: "#fee2e2", color: "#991b1b", padding: "14px", borderRadius: "6px", border: "1px solid #ef4444", fontWeight: "600" }}>
+              INVALID PASS: {verifyError}
+            </div>
+          )}
+
+          {verifyData && (
+            <div>
+              <div style={{ background: verifyData.valid ? "#dcfce7" : "#fee2e2", color: verifyData.valid ? "#166534" : "#991b1b", padding: "12px", borderRadius: "6px", fontWeight: "bold", marginBottom: "16px", textAlign: "center" }}>
+                {verifyData.valid ? "AUTHENTIC & HOD-APPROVED OD PASS" : "SIGNATURE MISMATCH — INVALID PASS"}
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "14px", background: "#f8fafc", padding: "14px", borderRadius: "6px", border: "1px solid #e2e8f0" }}>
+                <div><strong>Pass Code:</strong> {verifyData.pass_number}</div>
+                <div><strong>Student:</strong> {verifyData.student_name} ({verifyData.register_number})</div>
+                <div><strong>Event:</strong> {verifyData.event_name}</div>
+                <div><strong>Approved Date:</strong> {verifyData.event_date}</div>
+                <div><strong>Advisor Endorsed:</strong> {verifyData.advisor_approved_at}</div>
+                <div><strong>HOD Authorized:</strong> {verifyData.hod_approved_at}</div>
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={() => {
+              window.location.href = window.location.origin;
+            }}
+            style={{ marginTop: "20px", width: "100%", padding: "10px", background: "#0f172a", color: "#fff", border: "none", borderRadius: "6px", fontWeight: "bold", cursor: "pointer" }}
+          >
+            Open CT Sphere Portal
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -157,6 +235,61 @@ export default function App() {
       notify("Session expired. Please log in again.");
       return null;
     }
+    if (!res.ok) {
+      notify(`Error: ${json.detail}`);
+      return null;
+    }
+    if (json.message) notify(json.message);
+    await fetchState();
+    return json;
+  };
+
+  const apiUpload = async (path, formData) => {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    const json = await res.json();
+    if (res.status === 401) {
+      handleLogout();
+      notify("Session expired. Please log in again.");
+      return null;
+    }
+    if (!res.ok) {
+      notify(`Error: ${json.detail}`);
+      return null;
+    }
+    if (json.message) notify(json.message);
+    await fetchState();
+    return json;
+  };
+
+  const apiPatch = async (path, body = {}) => {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notify(`Error: ${json.detail}`);
+      return null;
+    }
+    if (json.message) notify(json.message);
+    await fetchState();
+    return json;
+  };
+
+  const apiDelete = async (path) => {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const json = await res.json();
     if (!res.ok) {
       notify(`Error: ${json.detail}`);
       return null;
@@ -239,11 +372,11 @@ export default function App() {
     );
   }
 
-  // Active user profile from scoped state or login cache
   const profile = data.users.find((u) => u.id === authUser.id) || authUser;
   const role = profile.role;
   const isStaff = ["advisor", "tpo", "hod", "admin"].includes(role);
   const can = (perm) => (data.permissions || []).includes(perm);
+  const studentAtt = Number(profile.attendance_percent ?? 0);
 
   const applyTemplateToForm = (templateTitle, evName = odForm.event_name, evDate = odForm.event_date) => {
     const tpl = (data.od_templates || []).find((t) => t.title === templateTitle);
@@ -294,6 +427,11 @@ export default function App() {
           <h1 style={{ margin: 0, fontSize: "24px", color: "#38bdf8" }}>CT Sphere — PSGCAS</h1>
           <small style={{ color: "#94a3b8" }}>
             Department of Computer Technology | Logged in as: <strong style={{ color: "#f8fafc" }}>{profile.name}</strong> ({profile.register_number})
+            {role === "student" && (
+              <span style={{ marginLeft: "10px", color: studentAtt >= 75 ? "#10b981" : "#ef4444", fontWeight: "bold" }}>
+                • Attendance: {studentAtt.toFixed(1)}% {studentAtt < 75 ? "(Min 75% Required)" : ""} | CGPA: {profile.cgpa}
+              </span>
+            )}
           </small>
         </div>
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
@@ -313,11 +451,11 @@ export default function App() {
 
       <nav style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
         {[
-          { id: "ai", label: "1. AI Helpdesk" },
-          { id: "od", label: "2. OD Workflow & Pass" },
+          { id: "ai", label: "1. AI Helpdesk & Circulars" },
+          { id: "od", label: "2. OD Workflow & QR Pass" },
           { id: "portfolio", label: isStaff ? "3. Student Portfolios (All)" : "3. My Private Portfolio" },
           { id: "placement", label: "4. Placement & Career Guidance" },
-          { id: "rbac", label: "5. My Permissions" },
+          { id: "rbac", label: role === "admin" ? "5. Permissions & Accounts" : "5. My Permissions" },
         ].map((t) => (
           <button
             key={t.id}
@@ -337,7 +475,7 @@ export default function App() {
         ))}
       </nav>
 
-      {/* MODULE 1: AI HELPDESK */}
+      {/* MODULE 1: AI HELPDESK & PRIVILEGE-CONTROLLED CIRCULAR/SYLLABUS UPLOADS */}
       {tab === "ai" && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px" }}>
           <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px" }}>
@@ -358,40 +496,132 @@ export default function App() {
           </div>
 
           <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px" }}>
-            <h3>Department Knowledge Base</h3>
+            <h3>Department Circulars & Syllabus Knowledge Base</h3>
             {can("ai:upload_doc") && (
-              <div style={{ marginBottom: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                <input placeholder="Title" value={docForm.title} onChange={(e) => setDocForm({ ...docForm, title: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
-                <textarea placeholder="Syllabus or circular content..." value={docForm.content} onChange={(e) => setDocForm({ ...docForm, content: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+              <div style={{ marginBottom: "16px", display: "flex", flexDirection: "column", gap: "8px", background: "#0f172a", padding: "12px", borderRadius: "6px" }}>
+                <input placeholder="Circular / Syllabus Title" value={docForm.title} onChange={(e) => setDocForm({ ...docForm, title: e.target.value })} style={{ padding: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+                <select value={docForm.category} onChange={(e) => setDocForm({ ...docForm, category: e.target.value })} style={{ padding: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}>
+                  <option>Syllabus</option>
+                  <option>Circular</option>
+                  <option>Policy</option>
+                  <option>Exam Timetable</option>
+                </select>
+                <textarea placeholder="Circular / Syllabus text (indexed for AI chatbot)..." value={docForm.content} onChange={(e) => setDocForm({ ...docForm, content: e.target.value })} style={{ padding: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+                <input type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" onChange={(e) => setDocFile(e.target.files?.[0] || null)} style={{ fontSize: "13px", color: "#cbd5e1" }} />
                 <button
-                  onClick={() => {
-                    apiPost("/api/ai/docs", docForm);
-                    setDocForm({ title: "", category: "Syllabus", content: "" });
+                  onClick={async () => {
+                    const fd = new FormData();
+                    fd.append("title", docForm.title);
+                    fd.append("category", docForm.category);
+                    fd.append("content", docForm.content);
+                    if (docFile) fd.append("file", docFile);
+                    const res = await apiUpload("/api/ai/docs/upload", fd);
+                    if (res) {
+                      setDocForm({ title: "", category: "Syllabus", content: "" });
+                      setDocFile(null);
+                    }
                   }}
-                  style={{ padding: "8px", background: "#10b981", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
+                  style={{ padding: "8px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
                 >
-                  + Index Document
+                  + Upload & Index Document
                 </button>
               </div>
             )}
             {data.docs.map((d) => (
               <div key={d.id} style={{ background: "#0f172a", padding: "10px", borderRadius: "6px", marginBottom: "8px" }}>
-                <strong>{d.title}</strong> <span style={{ fontSize: "12px", color: "#38bdf8" }}>({d.category})</span>
-                <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#cbd5e1" }}>{d.content}</p>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: "8px" }}>
+                  <div>
+                    <strong>{d.title}</strong> <span style={{ fontSize: "12px", color: "#38bdf8" }}>({d.category})</span>
+                    <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#cbd5e1" }}>{d.content}</p>
+                    {d.file_data && (
+                      <div style={{ marginTop: "6px" }}>
+                        <a href={d.file_data} download={d.file_name || "document"} style={{ color: "#38bdf8", fontSize: "13px" }}>
+                          Download Attachment ({d.file_name})
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                  {can("ai:upload_doc") && (
+                    <button
+                      onClick={() => apiDelete(`/api/ai/docs/${d.id}`)}
+                      style={{ padding: "4px 10px", background: "#ef4444", color: "#fff", border: "none", borderRadius: "4px", fontSize: "12px", cursor: "pointer" }}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* MODULE 2: OD WORKFLOW (READY TEMPLATES -> APPROVAL -> OFFICIAL PASS ISSUE) */}
+      {/* MODULE 2: ONE-CLICK STAFF ATTENDANCE + PSGCAS OD WORKFLOW & SCANNABLE QR PASS */}
       {tab === "od" && (
         <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px" }}>
-          <h3>PSGCAS On-Duty (OD) Creation, Approval & Official Pass Issue</h3>
+          <h3>PSGCAS On-Duty (OD) Workflow, Attendance Gate & Official QR Pass</h3>
 
+          {/* ONE-CLICK STAFF ATTENDANCE REGISTER */}
+          {can("attendance:update") && (
+            <div style={{ background: "#0f172a", padding: "16px", borderRadius: "8px", marginBottom: "20px", border: "1px solid #334155" }}>
+              <h4 style={{ margin: "0 0 12px", color: "#38bdf8" }}>Student Attendance Register (One-Click Update • Min 75% for OD)</h4>
+              {data.users
+                .filter((u) => u.role === "student")
+                .map((stu) => {
+                  const att = Number(stu.attendance_percent ?? 0);
+                  return (
+                    <div key={stu.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid #1e293b", flexWrap: "wrap", gap: "10px" }}>
+                      <div>
+                        <strong>{stu.name}</strong> ({stu.register_number}) —{" "}
+                        <span style={{ color: att >= 75 ? "#10b981" : "#ef4444", fontWeight: "bold" }}>
+                          {att.toFixed(1)}%
+                        </span>
+                        {att < 75 && <span style={{ marginLeft: "8px", fontSize: "12px", color: "#f59e0b" }}>(Below 75% OD Threshold)</span>}
+                      </div>
+                      <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                        <button
+                          onClick={() => apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: att - 1 })}
+                          style={{ padding: "5px 10px", background: "#334155", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
+                        >
+                          -1%
+                        </button>
+                        <button
+                          onClick={() => apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: att + 1 })}
+                          style={{ padding: "5px 10px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
+                        >
+                          +1%
+                        </button>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0"
+                          max="100"
+                          key={`${stu.id}-${att}`}
+                          defaultValue={att}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: parseFloat(e.target.value) });
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (!Number.isNaN(val) && val !== att) {
+                              apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: val });
+                            }
+                          }}
+                          style={{ width: "74px", padding: "5px 8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+
+          {/* STUDENT / ADMIN OD APPLICATION FORM WITH 75% MINIMUM GATE */}
           {can("od:apply") && (
             <div style={{ background: "#0f172a", padding: "16px", borderRadius: "8px", marginBottom: "20px", border: "1px solid #334155" }}>
-              <h4 style={{ margin: "0 0 12px", color: "#38bdf8" }}>Create OD Application from Template</h4>
+              <h4 style={{ margin: "0 0 12px", color: "#38bdf8" }}>Create OD Application from PSGCAS Template</h4>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "10px", marginBottom: "10px" }}>
                 <select
                   value={odForm.template_type}
@@ -424,20 +654,41 @@ export default function App() {
                 style={{ width: "100%", boxSizing: "border-box", padding: "10px", background: "#1e293b", color: "#f8fafc", border: "1px solid #475569", borderRadius: "4px", fontFamily: "inherit", marginBottom: "10px" }}
               />
 
-              <button
-                onClick={async () => {
-                  const res = await apiPost("/api/od", {
-                    ...odForm,
-                    attendance_percent: Number(profile.attendance_percent ?? 85),
-                  });
-                  if (res) {
-                    setOdForm({ template_type: "Technical Symposium / Hackathon", event_name: "", event_date: "", letter_body: "" });
-                  }
-                }}
-                style={{ padding: "10px 18px", background: "#38bdf8", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
-              >
-                Submit OD Request ({profile.attendance_percent ?? 85}% Att.)
-              </button>
+              {(() => {
+                const blocked = role === "student" && studentAtt < 75;
+                return (
+                  <div>
+                    {blocked && (
+                      <div style={{ background: "#7f1d1d", color: "#fecaca", padding: "10px 12px", borderRadius: "6px", marginBottom: "10px", fontSize: "13px", fontWeight: "600" }}>
+                        OD Restricted: Your attendance is {studentAtt.toFixed(1)}% (minimum 75.0% required). Contact your Class Advisor or HOD.
+                      </div>
+                    )}
+                    <button
+                      disabled={blocked}
+                      onClick={async () => {
+                        const res = await apiPost("/api/od", {
+                          ...odForm,
+                          attendance_percent: studentAtt,
+                        });
+                        if (res) {
+                          setOdForm({ template_type: "Technical Symposium / Hackathon", event_name: "", event_date: "", letter_body: "" });
+                        }
+                      }}
+                      style={{
+                        padding: "10px 18px",
+                        background: blocked ? "#475569" : "#38bdf8",
+                        color: blocked ? "#94a3b8" : "#0f172a",
+                        border: "none",
+                        borderRadius: "4px",
+                        fontWeight: "bold",
+                        cursor: blocked ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      {blocked ? `OD Locked (${studentAtt.toFixed(1)}% < 75%)` : `Submit OD Request (${studentAtt.toFixed(1)}% Att.)`}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -450,7 +701,7 @@ export default function App() {
                   <strong>{od.event_name}</strong> — {od.student_name} ({od.event_date})
                   <div style={{ fontSize: "12px", color: "#94a3b8" }}>Template: {od.template_type || "Standard OD"}</div>
                   <div style={{ fontSize: "13px", color: od.status === "APPROVED" ? "#10b981" : "#38bdf8", fontWeight: "600", marginTop: "2px" }}>
-                    Status: {od.status} {od.qr_code_hash && `| Pass ID: ${od.qr_code_hash}`}
+                    Status: {od.status} {od.qr_code_hash && `| Signed Pass ID: ${od.qr_code_hash}`}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -461,12 +712,12 @@ export default function App() {
                   )}
                   {od.status === "PENDING_HOD" && can("od:approve_stage2") && (
                     <button onClick={() => apiPost(`/api/od/${od.id}/stage2`)} style={{ padding: "7px 12px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}>
-                      Stage-2 HOD Approve & Issue
+                      Stage-2 HOD Approve & Issue QR
                     </button>
                   )}
                   {od.status === "APPROVED" && (
                     <button onClick={() => handleViewOfficialPass(od.id)} style={{ padding: "7px 12px", background: "#38bdf8", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}>
-                      View / Print Official OD Pass
+                      View / Print Official QR Pass
                     </button>
                   )}
                 </div>
@@ -482,24 +733,31 @@ export default function App() {
             </div>
           ))}
 
-          {/* OFFICIAL ISSUED OD PASS MODAL */}
+          {/* OFFICIAL ISSUED OD PASS MODAL WITH SCANNABLE QR CODE */}
           {issuedPass && (
             <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", padding: "20px", zIndex: 50 }}>
-              <div style={{ background: "#ffffff", color: "#0f172a", padding: "28px", borderRadius: "10px", maxWidth: "620px", width: "100%", boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
-                <div style={{ borderBottom: "2px solid #0f172a", paddingBottom: "12px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "start" }}>
+              <div style={{ background: "#ffffff", color: "#0f172a", padding: "28px", borderRadius: "10px", maxWidth: "640px", width: "100%", boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
+                <div style={{ borderBottom: "2px solid #0f172a", paddingBottom: "12px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
                   <div>
                     <h2 style={{ margin: 0, fontSize: "18px" }}>{issuedPass.institution}</h2>
                     <div style={{ fontSize: "14px", fontWeight: "600", color: "#334155" }}>{issuedPass.department}</div>
                     <div style={{ fontSize: "12px", color: "#0284c7", fontWeight: "bold", marginTop: "4px" }}>OFFICIAL ON-DUTY (OD) PASS</div>
+                    <div style={{ fontSize: "11px", color: "#475569", marginTop: "4px" }}>ID: <strong>{issuedPass.pass_number}</strong></div>
                   </div>
-                  <div style={{ textAlign: "right", background: "#f1f5f9", padding: "8px 12px", borderRadius: "6px", border: "1px solid #cbd5e1" }}>
-                    <div style={{ fontSize: "11px", color: "#475569" }}>VERIFICATION CODE</div>
-                    <strong style={{ fontSize: "14px", letterSpacing: "0.5px" }}>{issuedPass.pass_number}</strong>
+                  <div style={{ textAlign: "center" }}>
+                    <img
+                      alt="QR Verification Code"
+                      width={96}
+                      height={96}
+                      src={`[https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=$](https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=$){encodeURIComponent(`${window.location.origin}/?verify=${issuedPass.pass_number}`)}`}
+                      style={{ border: "1px solid #cbd5e1", borderRadius: "6px", padding: "4px", background: "#fff" }}
+                    />
+                    <div style={{ fontSize: "10px", color: "#475569", marginTop: "2px" }}>Scan to Verify</div>
                   </div>
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "13px", marginBottom: "14px", background: "#f8fafc", padding: "10px", borderRadius: "6px" }}>
-                  <div><strong>Student:</strong> {issuedPass.student_name}</div>
+                  <div><strong>Student:</strong> {issuedPass.student_name} {issuedPass.register_number ? `(${issuedPass.register_number})` : ""}</div>
                   <div><strong>Event Date:</strong> {issuedPass.event_date}</div>
                   <div><strong>Event:</strong> {issuedPass.event_name}</div>
                   <div><strong>Status:</strong> <span style={{ color: "#059669", fontWeight: "bold" }}>{issuedPass.status}</span></div>
@@ -528,35 +786,45 @@ export default function App() {
         </div>
       )}
 
-      {/* MODULE 3: DIGITAL PORTFOLIO (PRIVATE TO STUDENT, ALL VISIBLE TO STAFF) */}
+      {/* MODULE 3: DIGITAL PORTFOLIO (PRIVATE TO STUDENT, FILE UPLOADS + STAFF VERIFICATION) */}
       {tab === "portfolio" && (
         <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px" }}>
           <h3>{isStaff ? "All Students Digital Portfolio & Verification (Staff View)" : "My Private Achievements & Digital Portfolio"}</h3>
           <p style={{ fontSize: "13px", color: "#94a3b8", marginTop: "-8px", marginBottom: "16px" }}>
             {isStaff
-              ? "Staff access enabled: Viewing portfolios submitted across all students in the department."
+              ? "Staff access enabled: Viewing portfolios and proofs submitted across all students."
               : "Private student workspace: Only you and authorized department staff can view your portfolio records."}
           </p>
 
           {can("portfolio:submit") && (
-            <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
-              <input placeholder="Title (e.g. AWS Cloud Cert)" value={achForm.title} onChange={(e) => setAchForm({ ...achForm, title: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
-              <select value={achForm.category} onChange={(e) => setAchForm({ ...achForm, category: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}>
+            <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap", alignItems: "center", background: "#0f172a", padding: "12px", borderRadius: "6px" }}>
+              <input placeholder="Title (e.g. AWS Cloud Cert)" value={achForm.title} onChange={(e) => setAchForm({ ...achForm, title: e.target.value })} style={{ padding: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+              <select value={achForm.category} onChange={(e) => setAchForm({ ...achForm, category: e.target.value })} style={{ padding: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}>
                 <option>Certification</option>
                 <option>Hackathon</option>
                 <option>Event Photo / Media</option>
                 <option>Project</option>
               </select>
-              <input placeholder="Skills (Python, React)" value={achForm.skills} onChange={(e) => setAchForm({ ...achForm, skills: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
-              <input placeholder="Photo / Certificate Link (URL)" value={achForm.proof_url} onChange={(e) => setAchForm({ ...achForm, proof_url: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+              <input placeholder="Skills (Python, React)" value={achForm.skills} onChange={(e) => setAchForm({ ...achForm, skills: e.target.value })} style={{ padding: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+              <input placeholder="External Link (Optional)" value={achForm.proof_url} onChange={(e) => setAchForm({ ...achForm, proof_url: e.target.value })} style={{ padding: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => setAchFile(e.target.files?.[0] || null)} style={{ fontSize: "13px", color: "#cbd5e1" }} />
               <button
                 onClick={async () => {
-                  const res = await apiPost("/api/achievements", achForm);
-                  if (res) setAchForm({ title: "", category: "Certification", skills: "", proof_url: "" });
+                  const fd = new FormData();
+                  fd.append("title", achForm.title);
+                  fd.append("category", achForm.category);
+                  fd.append("skills", achForm.skills);
+                  fd.append("proof_url", achForm.proof_url);
+                  if (achFile) fd.append("file", achFile);
+                  const res = await apiUpload("/api/achievements/upload", fd);
+                  if (res) {
+                    setAchForm({ title: "", category: "Certification", skills: "", proof_url: "" });
+                    setAchFile(null);
+                  }
                 }}
                 style={{ padding: "8px 16px", background: "#38bdf8", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
               >
-                Add to Portfolio
+                Upload to Portfolio
               </button>
             </div>
           )}
@@ -564,13 +832,20 @@ export default function App() {
           {data.achievements.length === 0 && <p style={{ color: "#94a3b8" }}>No portfolio items found.</p>}
 
           {data.achievements.map((a) => (
-            <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0f172a", padding: "12px", borderRadius: "6px", marginBottom: "10px" }}>
+            <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0f172a", padding: "12px", borderRadius: "6px", marginBottom: "10px", flexWrap: "wrap", gap: "10px" }}>
               <div>
                 <strong>{a.title}</strong> [{a.category}] — {a.student_name} | Skills: {a.skills}
                 {a.proof_url && (
                   <div>
                     <a href={a.proof_url} target="_blank" rel="noreferrer" style={{ color: "#38bdf8", fontSize: "13px" }}>
-                      View Attached Certificate / Proof
+                      View External Proof Link
+                    </a>
+                  </div>
+                )}
+                {a.file_data && (
+                  <div>
+                    <a href={a.file_data} download={a.file_name || "certificate"} style={{ color: "#10b981", fontSize: "13px" }}>
+                      Download Uploaded Certificate / Proof ({a.file_name})
                     </a>
                   </div>
                 )}
@@ -578,11 +853,18 @@ export default function App() {
                   {a.verified ? "Verified by Faculty" : "Pending Verification"}
                 </div>
               </div>
-              {!a.verified && can("portfolio:verify") && (
-                <button onClick={() => apiPost(`/api/achievements/${a.id}/verify`)} style={{ padding: "6px 12px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}>
-                  Verify
-                </button>
-              )}
+              <div style={{ display: "flex", gap: "8px" }}>
+                {!a.verified && can("portfolio:verify") && (
+                  <button onClick={() => apiPost(`/api/achievements/${a.id}/verify`)} style={{ padding: "6px 12px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}>
+                    Verify
+                  </button>
+                )}
+                {(a.student_id === profile.id || role === "admin") && (
+                  <button onClick={() => apiDelete(`/api/achievements/${a.id}`)} style={{ padding: "6px 12px", background: "#ef4444", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}>
+                    Delete
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -720,12 +1002,12 @@ export default function App() {
         </div>
       )}
 
-      {/* MODULE 5: ACTIVE ROLE PERMISSIONS */}
+      {/* MODULE 5: ACTIVE ROLE PERMISSIONS & ADMIN ACCOUNT MANAGEMENT */}
       {tab === "rbac" && (
         <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px" }}>
           <h3>Active Session Permissions ({role.toUpperCase()})</h3>
           <p style={{ fontSize: "13px", color: "#94a3b8" }}>
-            Role switching is disabled in production. Your permissions are cryptographically bound to your authenticated account.
+            Your permissions are cryptographically bound to your authenticated account.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
             {(data.permissions || []).map((perm) => (
@@ -734,6 +1016,48 @@ export default function App() {
               </span>
             ))}
           </div>
+
+          {can("users:manage") && (
+            <div style={{ marginTop: "24px", paddingTop: "16px", borderTop: "1px solid #334155" }}>
+              <h4>Admin Account Management (Add / Remove Users)</h4>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "8px", marginBottom: "14px" }}>
+                <input placeholder="Full Name" value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+                <input placeholder="Register No / Staff ID" value={userForm.register_number} onChange={(e) => setUserForm({ ...userForm, register_number: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+                <input placeholder="Email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+                <select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}>
+                  <option value="student">Student</option>
+                  <option value="advisor">Class Advisor</option>
+                  <option value="tpo">TPO</option>
+                  <option value="hod">HOD</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <input type="number" step="0.01" placeholder="CGPA" value={userForm.cgpa} onChange={(e) => setUserForm({ ...userForm, cgpa: parseFloat(e.target.value) })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+                <input type="number" step="0.1" placeholder="Attendance %" value={userForm.attendance_percent} onChange={(e) => setUserForm({ ...userForm, attendance_percent: parseFloat(e.target.value) })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
+                <button
+                  onClick={async () => {
+                    const res = await apiPost("/api/users", userForm);
+                    if (res) setUserForm({ name: "", register_number: "", email: "", role: "student", cgpa: 8.0, attendance_percent: 85.0, active_backlogs: 0 });
+                  }}
+                  style={{ padding: "8px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
+                >
+                  + Create User
+                </button>
+              </div>
+
+              {data.users.map((u) => (
+                <div key={u.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0f172a", padding: "10px 12px", borderRadius: "6px", marginBottom: "8px" }}>
+                  <div>
+                    <strong>{u.name}</strong> ({u.register_number}) — <span style={{ color: "#38bdf8" }}>{u.role.toUpperCase()}</span> | {u.email}
+                  </div>
+                  {u.id !== profile.id && (
+                    <button onClick={() => apiDelete(`/api/users/${u.id}`)} style={{ padding: "5px 10px", background: "#ef4444", color: "#fff", border: "none", borderRadius: "4px", fontSize: "12px", cursor: "pointer" }}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
