@@ -659,7 +659,7 @@ export default function App() {
 
   const filteredQuestions = data.questions.filter((q) => q.category === practiceCat);
   const qrVerifyUrl = issuedPass
-    ? "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" +
+    ? "[https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=](https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=)" +
       encodeURIComponent(window.location.origin + "/?verify=" + issuedPass.pass_number)
     : "";
 
@@ -1068,6 +1068,11 @@ export default function App() {
                     {od.status === "APPROVED" && (
                       <button className="ct-btn ct-btn-primary" onClick={() => handleViewOfficialPass(od.id)} style={{ padding: "7px 13px" }}>
                         View / Print Official QR Pass
+                      </button>
+                    )}
+                    {(role === "hod" || role === "admin" || (od.student_id === profile.id && od.status !== "APPROVED")) && (
+                      <button className="ct-btn ct-btn-danger" onClick={() => apiDelete(`/api/od/${od.id}`)} style={{ padding: "7px 12px" }}>
+                        Delete
                       </button>
                     )}
                   </div>
