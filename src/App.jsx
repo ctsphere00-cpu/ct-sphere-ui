@@ -53,7 +53,7 @@ export default function App() {
   const [achForm, setAchForm] = useState({ title: "", category: "Certification", skills: "", proof_url: "" });
   const [achFile, setAchFile] = useState(null);
 
-  // Module 4 States
+  // Module 4 States (Direct Student Placement Training & Career Guidance)
   const [practiceCat, setPracticeCat] = useState("General Aptitude");
   const [generating, setGenerating] = useState(false);
   const [selectedAnswers, setSelectedAnswers] = useState({});
@@ -363,9 +363,9 @@ export default function App() {
           </form>
 
           <div style={{ marginTop: "20px", paddingTop: "14px", borderTop: "1px solid #334155", fontSize: "12px", color: "#94a3b8" }}>
-            <strong>Demo Accounts (Password: <code>ctsphere123</code>):</strong>
-            <div>Student: <code>711523205012</code> | Advisor: <code>FAC101</code></div>
-            <div>TPO: <code>TPO201</code> | HOD: <code>HOD301</code> | Admin: <code>ADM001</code></div>
+            <strong>Accounts (Password: <code>ctsphere123</code>):</strong>
+            <div>Student: <code>711523205012</code> | Class Advisor: <code>FAC101</code></div>
+            <div>HOD: <code>HOD301</code> | Admin: <code>ADM001</code></div>
           </div>
         </div>
       </div>
@@ -374,7 +374,7 @@ export default function App() {
 
   const profile = data.users.find((u) => u.id === authUser.id) || authUser;
   const role = profile.role;
-  const isStaff = ["advisor", "tpo", "hod", "admin"].includes(role);
+  const isStaff = ["advisor", "hod", "admin"].includes(role);
   const can = (perm) => (data.permissions || []).includes(perm);
   const studentAtt = Number(profile.attendance_percent ?? 0);
 
@@ -420,7 +420,7 @@ export default function App() {
 
   const filteredQuestions = data.questions.filter((q) => q.category === practiceCat);
   const qrVerifyUrl = issuedPass
-    ? "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" +
+    ? "[https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=](https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=)" +
       encodeURIComponent(window.location.origin + "/?verify=" + issuedPass.pass_number)
     : "";
 
@@ -433,7 +433,7 @@ export default function App() {
             Department of Computer Technology | Logged in as: <strong style={{ color: "#f8fafc" }}>{profile.name}</strong> ({profile.register_number})
             {role === "student" && (
               <span style={{ marginLeft: "10px", color: studentAtt >= 75 ? "#10b981" : "#ef4444", fontWeight: "bold" }}>
-                • Attendance: {studentAtt.toFixed(1)}% {studentAtt < 75 ? "(Min 75% Required)" : ""} | CGPA: {profile.cgpa}
+                • Attendance: {studentAtt.toFixed(1)}% {studentAtt < 75 ? "(Min 75% Required)" : ""} | CGPA: {profile.cgpa} | Backlogs: {profile.active_backlogs}
               </span>
             )}
           </small>
@@ -560,61 +560,113 @@ export default function App() {
         </div>
       )}
 
-      {/* MODULE 2: ONE-CLICK STAFF ATTENDANCE + PSGCAS OD WORKFLOW & SCANNABLE QR PASS */}
+      {/* MODULE 2: STAFF ATTENDANCE/CGPA REGISTER + PSGCAS OD WORKFLOW & SCANNABLE QR PASS */}
       {tab === "od" && (
         <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px" }}>
           <h3>PSGCAS On-Duty (OD) Workflow, Attendance Gate & Official QR Pass</h3>
 
-          {/* ONE-CLICK STAFF ATTENDANCE REGISTER */}
-          {can("attendance:update") && (
+          {/* ONE-CLICK STAFF ATTENDANCE, CGPA & BACKLOGS REGISTER */}
+          {can("academics:update") && (
             <div style={{ background: "#0f172a", padding: "16px", borderRadius: "8px", marginBottom: "20px", border: "1px solid #334155" }}>
-              <h4 style={{ margin: "0 0 12px", color: "#38bdf8" }}>Student Attendance Register (One-Click Update • Min 75% for OD)</h4>
+              <h4 style={{ margin: "0 0 12px", color: "#38bdf8" }}>Student Attendance & Academic Register (Min 75% Att. for OD)</h4>
               {data.users
                 .filter((u) => u.role === "student")
                 .map((stu) => {
                   const att = Number(stu.attendance_percent ?? 0);
+                  const cgpa = Number(stu.cgpa ?? 0);
+                  const backlogs = Number(stu.active_backlogs ?? 0);
                   return (
                     <div key={stu.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid #1e293b", flexWrap: "wrap", gap: "10px" }}>
                       <div>
                         <strong>{stu.name}</strong> ({stu.register_number}) —{" "}
                         <span style={{ color: att >= 75 ? "#10b981" : "#ef4444", fontWeight: "bold" }}>
-                          {att.toFixed(1)}%
-                        </span>
-                        {att < 75 && <span style={{ marginLeft: "8px", fontSize: "12px", color: "#f59e0b" }}>(Below 75% OD Threshold)</span>}
+                          Att: {att.toFixed(1)}%
+                        </span>{" "}
+                        | <span style={{ color: "#38bdf8", fontWeight: "bold" }}>CGPA: {cgpa.toFixed(2)}</span>{" "}
+                        | <span>Backlogs: {backlogs}</span>
                       </div>
-                      <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                         <button
-                          onClick={() => apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: att - 1 })}
-                          style={{ padding: "5px 10px", background: "#334155", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
+                          onClick={() => apiPatch(`/api/users/${stu.id}/academics`, { attendance_percent: att - 1 })}
+                          style={{ padding: "5px 9px", background: "#334155", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
                         >
                           -1%
                         </button>
                         <button
-                          onClick={() => apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: att + 1 })}
-                          style={{ padding: "5px 10px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
+                          onClick={() => apiPatch(`/api/users/${stu.id}/academics`, { attendance_percent: att + 1 })}
+                          style={{ padding: "5px 9px", background: "#10b981", color: "#0f172a", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}
                         >
                           +1%
                         </button>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min="0"
-                          max="100"
-                          key={`${stu.id}-${att}`}
-                          defaultValue={att}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: parseFloat(e.target.value) });
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const val = parseFloat(e.target.value);
-                            if (!Number.isNaN(val) && val !== att) {
-                              apiPatch(`/api/users/${stu.id}/attendance`, { attendance_percent: val });
-                            }
-                          }}
-                          style={{ width: "74px", padding: "5px 8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}
-                        />
+                        <label style={{ fontSize: "12px", color: "#94a3b8" }}>
+                          Att%:
+                          <input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            max="100"
+                            key={`att-${stu.id}-${att}`}
+                            defaultValue={att}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                apiPatch(`/api/users/${stu.id}/academics`, { attendance_percent: parseFloat(e.target.value) });
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const val = parseFloat(e.target.value);
+                              if (!Number.isNaN(val) && val !== att) {
+                                apiPatch(`/api/users/${stu.id}/academics`, { attendance_percent: val });
+                              }
+                            }}
+                            style={{ width: "66px", marginLeft: "4px", padding: "4px 6px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}
+                          />
+                        </label>
+                        <label style={{ fontSize: "12px", color: "#94a3b8" }}>
+                          CGPA:
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="10"
+                            key={`cgpa-${stu.id}-${cgpa}`}
+                            defaultValue={cgpa}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                apiPatch(`/api/users/${stu.id}/academics`, { cgpa: parseFloat(e.target.value) });
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const val = parseFloat(e.target.value);
+                              if (!Number.isNaN(val) && val !== cgpa) {
+                                apiPatch(`/api/users/${stu.id}/academics`, { cgpa: val });
+                              }
+                            }}
+                            style={{ width: "66px", marginLeft: "4px", padding: "4px 6px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}
+                          />
+                        </label>
+                        <label style={{ fontSize: "12px", color: "#94a3b8" }}>
+                          Backlogs:
+                          <input
+                            type="number"
+                            step="1"
+                            min="0"
+                            key={`bl-${stu.id}-${backlogs}`}
+                            defaultValue={backlogs}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                apiPatch(`/api/users/${stu.id}/academics`, { active_backlogs: parseInt(e.target.value, 10) });
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              if (!Number.isNaN(val) && val !== backlogs) {
+                                apiPatch(`/api/users/${stu.id}/academics`, { active_backlogs: val });
+                              }
+                            }}
+                            style={{ width: "54px", marginLeft: "4px", padding: "4px 6px", background: "#1e293b", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}
+                          />
+                        </label>
                       </div>
                     </div>
                   );
@@ -863,7 +915,7 @@ export default function App() {
                     Verify
                   </button>
                 )}
-                {(a.student_id === profile.id || role === "admin") && (
+                {(a.student_id === profile.id || role === "hod" || role === "admin") && (
                   <button onClick={() => apiDelete(`/api/achievements/${a.id}`)} style={{ padding: "6px 12px", background: "#ef4444", color: "#fff", border: "none", borderRadius: "4px", fontWeight: "bold", cursor: "pointer" }}>
                     Delete
                   </button>
@@ -874,12 +926,12 @@ export default function App() {
         </div>
       )}
 
-      {/* MODULE 4: PLACEMENT PRACTICE, CAREER GUIDANCE & DRIVES */}
+      {/* MODULE 4: DIRECT STUDENT PLACEMENT PRACTICE, CAREER GUIDANCE & DRIVES */}
       {tab === "placement" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
           <div style={{ background: "#1e293b", padding: "20px", borderRadius: "8px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "15px" }}>
-              <h3 style={{ margin: 0 }}>4A. Categorized Aptitude & HR Practice Engine</h3>
+              <h3 style={{ margin: 0 }}>4A. Self-Paced Aptitude & HR Practice Engine</h3>
               {can("placement:generate_questions") && (
                 <button
                   disabled={generating}
@@ -952,7 +1004,7 @@ export default function App() {
                   <input type="number" step="0.01" value={guidanceInput.cgpa} onChange={(e) => setGuidanceInput({ ...guidanceInput, cgpa: parseFloat(e.target.value) })} style={{ width: "100%", padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: "12px", color: "#94a3b8" }}>Verified Technical Skills</label>
+                  <label style={{ fontSize: "12px", color: "#94a3b8" }}>Technical Skills</label>
                   <input value={guidanceInput.skills} onChange={(e) => setGuidanceInput({ ...guidanceInput, skills: e.target.value })} style={{ width: "100%", padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />
                 </div>
                 <div>
@@ -1031,7 +1083,6 @@ export default function App() {
                 <select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })} style={{ padding: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }}>
                   <option value="student">Student</option>
                   <option value="advisor">Class Advisor</option>
-                  <option value="tpo">TPO</option>
                   <option value="hod">HOD</option>
                   <option value="admin">Admin</option>
                 </select>
