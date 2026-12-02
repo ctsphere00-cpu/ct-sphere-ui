@@ -419,6 +419,10 @@ export default function App() {
   };
 
   const filteredQuestions = data.questions.filter((q) => q.category === practiceCat);
+  const qrVerifyUrl = issuedPass
+    ? "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" +
+      encodeURIComponent(window.location.origin + "/?verify=" + issuedPass.pass_number)
+    : "";
 
   return (
     <div style={{ fontFamily: "system-ui, sans-serif", background: "#0f172a", color: "#f8fafc", minHeight: "100vh", padding: "20px" }}>
@@ -749,7 +753,7 @@ export default function App() {
                       alt="QR Verification Code"
                       width={96}
                       height={96}
-                      src={`[https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=$](https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=$){encodeURIComponent(`${window.location.origin}/?verify=${issuedPass.pass_number}`)}`}
+                      src={qrVerifyUrl}
                       style={{ border: "1px solid #cbd5e1", borderRadius: "6px", padding: "4px", background: "#fff" }}
                     />
                     <div style={{ fontSize: "10px", color: "#475569", marginTop: "2px" }}>Scan to Verify</div>
