@@ -277,6 +277,7 @@ export default function App() {
     name: "",
     register_number: "",
     email: "",
+    initial_password: "",
     role: "student",
     cgpa: 8.0,
     attendance_percent: 85.0,
@@ -659,7 +660,7 @@ export default function App() {
 
   const filteredQuestions = data.questions.filter((q) => q.category === practiceCat);
   const qrVerifyUrl = issuedPass
-    ? "[https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=](https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=)" +
+    ? "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" +
       encodeURIComponent(window.location.origin + "/?verify=" + issuedPass.pass_number)
     : "";
 
@@ -1402,6 +1403,7 @@ export default function App() {
                   <input className="ct-input" placeholder="Full Name" value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} />
                   <input className="ct-input" placeholder="Register No / Staff ID" value={userForm.register_number} onChange={(e) => setUserForm({ ...userForm, register_number: e.target.value })} />
                   <input className="ct-input" placeholder="Email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} />
+                  <input type="password" className="ct-input" placeholder="Initial Password" value={userForm.initial_password} onChange={(e) => setUserForm({ ...userForm, initial_password: e.target.value })} />
                   <select className="ct-input" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
                     <option value="student">Student</option>
                     <option value="advisor">Class Advisor</option>
@@ -1413,8 +1415,23 @@ export default function App() {
                   <button
                     className="ct-btn ct-btn-emerald"
                     onClick={async () => {
-                      const res = await apiPost("/api/users", userForm);
-                      if (res) setUserForm({ name: "", register_number: "", email: "", role: "student", cgpa: 8.0, attendance_percent: 85.0, active_backlogs: 0 });
+                      const payload = {
+                        ...userForm,
+                        initial_password: userForm.initial_password.trim() || "ctsphere123",
+                      };
+                      const res = await apiPost("/api/users", payload);
+                      if (res) {
+                        setUserForm({
+                          name: "",
+                          register_number: "",
+                          email: "",
+                          initial_password: "",
+                          role: "student",
+                          cgpa: 8.0,
+                          attendance_percent: 85.0,
+                          active_backlogs: 0,
+                        });
+                      }
                     }}
                     style={{ padding: "9px" }}
                   >
