@@ -591,12 +591,7 @@ export default function App() {
               {loginLoading ? "Signing In..." : "Sign In to Portal"}
             </button>
           </form>
-
-          <div className="ct-num" style={{ marginTop: "22px", paddingTop: "14px", borderTop: "1px solid var(--border-hairline)", fontSize: "12px", color: "var(--text-muted)", lineHeight: "1.6" }}>
-            <div style={{ color: "var(--text-secondary)", fontWeight: "600", marginBottom: "2px" }}>Portal Access (Password: <code>ctsphere123</code>)</div>
-            <div>Student: <code>711523205012</code> • Advisor: <code>FAC101</code></div>
-            <div>HOD: <code>HOD301</code> • Admin: <code>ADM001</code></div>
-          </div>
+          
         </div>
       </div>
     );
